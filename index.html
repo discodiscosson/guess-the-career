@@ -1055,7 +1055,43 @@
 // ---- SUPABASE SETUP ---------------------------------------------------
 const SUPABASE_URL = 'https://hnsldcynysirhrwahaif.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhuc2xkY3lueXNpcmhyd2FoYWlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyMTk0MjAsImV4cCI6MjEwNDc5NTQyMH0.SZcaNDF9th-CX9R7M6QNF8OOSAQ36yLiHZNAkv6marI';
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// Shared sign-in across all *.disco.games: the session is stored in a cookie on .disco.games
+const COOKIE_DOMAIN = location.hostname.endsWith('disco.games') ? '; Domain=.disco.games' : '';
+const COOKIE_CHUNK = 3000;               // cookies max ~4 kB, so the session is split into chunks
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
+function setCookie(name, value, maxAge) {
+  document.cookie = `${name}=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure${COOKIE_DOMAIN}`;
+}
+function getCookie(name) {
+  const m = document.cookie.split('; ').find(c => c.startsWith(name + '='));
+  return m ? m.slice(name.length + 1) : null;
+}
+function clearCookieChunks(key, from) {
+  for (let i = from; i < 10; i++) if (getCookie(`${key}.${i}`) !== null) setCookie(`${key}.${i}`, '', 0);
+}
+const discoStorage = {
+  getItem(key) {
+    let out = '', i = 0, part;
+    while ((part = getCookie(`${key}.${i}`)) !== null) { out += part; i++; }
+    if (out) { try { return decodeURIComponent(out); } catch (e) { return null; } }
+    return localStorage.getItem(key);    // old session from before the switch, moved to the cookie on next write
+  },
+  setItem(key, value) {
+    const enc = encodeURIComponent(value);
+    const n = Math.ceil(enc.length / COOKIE_CHUNK);
+    for (let i = 0; i < n; i++) setCookie(`${key}.${i}`, enc.slice(i * COOKIE_CHUNK, (i + 1) * COOKIE_CHUNK), COOKIE_MAX_AGE);
+    clearCookieChunks(key, n);
+    try { localStorage.removeItem(key); } catch (e) {}
+  },
+  removeItem(key) {
+    clearCookieChunks(key, 0);
+    try { localStorage.removeItem(key); } catch (e) {}
+  }
+};
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { storage: discoStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
 
 // League groupings — used to power the left-hand filter boxes and leaderboard dropdown.
 const LEAGUES = [
@@ -1417,18 +1453,19 @@ async function upsertProfile() {
 ctaSignInBtn.addEventListener('click', () => authBtn.click());
 
 authBtn.addEventListener('click', async () => {
+  const redirectTo = window.location.origin;
   if (currentUser && !currentUser.is_anonymous) {
     await supabaseClient.auth.signOut();
   } else if (currentUser && currentUser.is_anonymous && !linkConflict) {
     // Attach Google to the guest account, so the guest's progress is kept
-    const { error } = await supabaseClient.auth.linkIdentity({ provider: 'google' });
+    const { error } = await supabaseClient.auth.linkIdentity({ provider: 'google', options: { redirectTo } });
     if (error) {
       console.error('linkIdentity failed:', error);
       userStatusText.textContent = 'Could not connect Google. Try again.';
     }
   } else {
     // No guest session yet, or the Google account already exists: normal sign-in
-    await supabaseClient.auth.signInWithOAuth({ provider: 'google' });
+    await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
   }
 });
 
