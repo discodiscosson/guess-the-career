@@ -1930,22 +1930,17 @@ async function renderFunFact() {
   funFactEl.classList.add('visible');
 }
 
-async function getUserTopLeagues(userId) {
-  const { data, error } = await supabaseClient
-    .from('completed_players')
-    .select('player_id')
-    .eq('user_id', userId);
-  if (error) { console.error('Failed to load user progress:', error); return []; }
-  const completedIds = new Set((data || []).map(r => r.player_id));
-  const stats = LEAGUES.map(l => {
-    const leaguePlayers = allPlayers.filter(p => p.leagueId === l.id);
-    if (leaguePlayers.length === 0) return null;
-    const done = leaguePlayers.filter(p => completedIds.has(p.id)).length;
-    if (done === 0) return null;
-    return { league: l, name: l.name, done, total: leaguePlayers.length, pct: done / leaguePlayers.length };
-  }).filter(Boolean);
-  stats.sort((a, b) => b.pct - a.pct);
-  return stats;
+let miniProfileRequest = 0;
+
+async function getCareerMiniProfile(userId) {
+  try {
+    const { data, error } = await supabaseClient.rpc('get_career_mini_profile', { p_user_id: userId });
+    if (error) throw error;
+    return data;
+  } catch (error) {
+    console.error('Failed to load Career mini-profile:', error);
+    return null;
+  }
 }
 
 function countryName(code) {
@@ -1953,6 +1948,7 @@ function countryName(code) {
 }
 
 async function openMiniProfile(userId, username, country, info) {
+  const request = ++miniProfileRequest;
   info = info || {};
   miniProfileAvatar.textContent = initialsOf(username);
   miniProfileName.textContent = username || 'Player';
@@ -1965,9 +1961,10 @@ async function openMiniProfile(userId, username, country, info) {
   miniProfileLeagues.innerHTML = '<div class="mini-profile-empty">Loading…</div>';
   miniProfileOverlay.classList.add('open');
 
-  const topLeagues = await getUserTopLeagues(userId);
-  const found = topLeagues.reduce((sum, l) => sum + l.done, 0);
-  const best = topLeagues[0];
+  const profile = await getCareerMiniProfile(userId);
+  if (request !== miniProfileRequest) return;
+  const found = Number(profile?.players_found ?? 0);
+  const best = LEAGUES.find(league => league.id === profile?.best_league_id);
   const tier = tierFor(info.streak);
   const stat = (icon, label, value) => `<div class="mini-stat"><img src="${icon}" width="24" height="24" alt=""><div><span>${label}</span><strong>${value}</strong></div></div>`;
   miniProfileLeagues.innerHTML = `<div class="mini-stats">
@@ -1979,6 +1976,7 @@ async function openMiniProfile(userId, username, country, info) {
 }
 
 function closeMiniProfile() {
+  miniProfileRequest++;
   miniProfileOverlay.classList.remove('open');
 }
 miniProfileClose.addEventListener('click', closeMiniProfile);
