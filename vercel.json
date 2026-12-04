@@ -1,0 +1,15 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "guessthecareer.disco.games"
+        }
+      ],
+      "destination": "https://www.disco.games/play/guess-the-career",
+      "permanent": false
+    }
+  ]
+}
