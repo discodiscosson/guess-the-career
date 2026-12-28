@@ -8,8 +8,19 @@
           "value": "guessthecareer.disco.games"
         }
       ],
-      "destination": "https://www.disco.games/play/guess-the-career",
-      "permanent": false
+      "destination": "https://www.disco.games/careers",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "guessthecareer.disco.games"
+        }
+      ],
+      "destination": "https://www.disco.games/careers",
+      "permanent": true
     }
   ]
 }
