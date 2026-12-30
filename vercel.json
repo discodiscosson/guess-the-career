@@ -43,6 +43,50 @@
       ],
       "destination": "https://www.disco.games/careers",
       "permanent": true
+    },
+    {
+      "source": "/terms.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "guessthecareer.disco.games"
+        }
+      ],
+      "destination": "https://www.disco.games/terms",
+      "permanent": true
+    },
+    {
+      "source": "/privacy.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "guessthecareer.disco.games"
+        }
+      ],
+      "destination": "https://www.disco.games/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/terms.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "guess-the-career.vercel.app"
+        }
+      ],
+      "destination": "https://www.disco.games/terms",
+      "permanent": true
+    },
+    {
+      "source": "/privacy.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "guess-the-career.vercel.app"
+        }
+      ],
+      "destination": "https://www.disco.games/privacy",
+      "permanent": true
     }
   ]
 }
